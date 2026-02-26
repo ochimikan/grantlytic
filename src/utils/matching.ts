@@ -15,6 +15,22 @@ export function matchGrants(profile: UserProfile, grants: Grant[]): MatchedGrant
   return results;
 }
 
+function getChildAgesFromBirthDates(birthDates: (string | null)[]): number[] {
+  const now = new Date();
+  const ages: number[] = [];
+  for (const bd of birthDates) {
+    if (!bd) continue;
+    const birthDate = new Date(bd);
+    let age = now.getFullYear() - birthDate.getFullYear();
+    const monthDiff = now.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    ages.push(age);
+  }
+  return ages;
+}
+
 function calculateMatch(profile: UserProfile, grant: Grant): { score: number; reasons: string[] } {
   let score = 0;
   const reasons: string[] = [];
@@ -50,11 +66,27 @@ function calculateMatch(profile: UserProfile, grant: Grant): { score: number; re
     }
   }
 
-  // Children requirement
+  // Children requirement with age-based filtering
   if (cond.requiresChildren) {
-    if (profile.childrenCount > 0) {
-      score += 2;
-      reasons.push('お子さまがいらっしゃる');
+    const hasChildren = profile.childrenCount > 0 || profile.isPregnant;
+    if (hasChildren) {
+      // 年齢制限チェック（生年月日が入力されている場合のみ）
+      if (cond.maxChildAge !== undefined && profile.childrenBirthDates.length > 0) {
+        const childAges = getChildAgesFromBirthDates(profile.childrenBirthDates);
+        const hasEligibleChild = childAges.some(age => age <= cond.maxChildAge!) || profile.isPregnant;
+        if (childAges.length > 0 && !hasEligibleChild) {
+          hasRequiredMismatch = true;
+        } else if (hasEligibleChild) {
+          score += 2;
+          reasons.push(`対象年齢のお子さまがいらっしゃる（${cond.maxChildAge}歳以下）`);
+        } else {
+          score += 2;
+          reasons.push('お子さまがいらっしゃる');
+        }
+      } else {
+        score += 2;
+        reasons.push('お子さまがいらっしゃる');
+      }
     } else {
       hasRequiredMismatch = true;
     }
@@ -70,11 +102,21 @@ function calculateMatch(profile: UserProfile, grant: Grant): { score: number; re
     }
   }
 
-  // Pregnancy requirement
+  // Pregnancy requirement - also match if user has young children (for grants like childbirth lump sum)
   if (cond.requiresPregnant) {
     if (profile.isPregnant) {
       score += 2;
       reasons.push('妊娠中・出産予定');
+    } else if (cond.maxChildAge !== undefined) {
+      // 出産関連の助成金は、小さい子供がいる場合もマッチ（差額請求等のため）
+      const childAges = getChildAgesFromBirthDates(profile.childrenBirthDates);
+      const hasYoungChild = childAges.some(age => age <= cond.maxChildAge!);
+      if (hasYoungChild) {
+        score += 1;
+        reasons.push(`${cond.maxChildAge}歳以下のお子さまがいる（申請期限内の可能性あり）`);
+      } else {
+        hasRequiredMismatch = true;
+      }
     } else {
       hasRequiredMismatch = true;
     }

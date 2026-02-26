@@ -11,6 +11,7 @@ type View = 'hero' | 'form' | 'results';
 export default function App() {
   const [view, setView] = useState<View>('hero');
   const [results, setResults] = useState<MatchedGrant[]>([]);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
   const handleStart = () => {
@@ -21,6 +22,7 @@ export default function App() {
   const handleSubmit = (profile: UserProfile) => {
     const matched = matchGrants(profile, grants);
     setResults(matched);
+    setUserProfile(profile);
     setView('results');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -28,6 +30,7 @@ export default function App() {
   const handleReset = () => {
     setView('form');
     setResults([]);
+    setUserProfile(null);
     setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
   };
 
@@ -62,7 +65,7 @@ export default function App() {
         {view === 'form' && <UserForm onSubmit={handleSubmit} />}
       </div>
 
-      {view === 'results' && <GrantList results={results} onReset={handleReset} />}
+      {view === 'results' && <GrantList results={results} onReset={handleReset} userProfile={userProfile} />}
 
       {/* Features Section (only on hero) */}
       {view === 'hero' && (

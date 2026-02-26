@@ -47,7 +47,27 @@ export default function UserForm({ onSubmit }: Props) {
   const [isSingleParent, setIsSingleParent] = useState(false);
   const [isPregnant, setIsPregnant] = useState(false);
   const [hasDisability, setHasDisability] = useState(false);
+  const [childrenBirthDates, setChildrenBirthDates] = useState<(string | null)[]>([]);
+  const [dueDate, setDueDate] = useState<string | null>(null);
   const [concerns, setConcerns] = useState<Concern[]>([]);
+
+  const updateChildrenCount = (newCount: number) => {
+    setChildrenCount(newCount);
+    setChildrenBirthDates((prev) => {
+      if (newCount > prev.length) {
+        return [...prev, ...Array(newCount - prev.length).fill(null)];
+      }
+      return prev.slice(0, newCount);
+    });
+  };
+
+  const updateChildBirthDate = (index: number, value: string) => {
+    setChildrenBirthDates((prev) => {
+      const next = [...prev];
+      next[index] = value || null;
+      return next;
+    });
+  };
 
   const toggleConcern = (c: Concern) => {
     setConcerns((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
@@ -71,6 +91,8 @@ export default function UserForm({ onSubmit }: Props) {
       hasSpouse: hasSpouse!,
       childrenCount,
       childrenAges: [],
+      childrenBirthDates,
+      dueDate,
       isSingleParent,
       isPregnant,
       hasDisability,
@@ -197,48 +219,76 @@ export default function UserForm({ onSubmit }: Props) {
                 <label className="block text-sm font-medium text-gray-700 mb-3">お子さまの人数</label>
                 <div className="flex items-center gap-4">
                   <button
-                    onClick={() => setChildrenCount(Math.max(0, childrenCount - 1))}
+                    onClick={() => updateChildrenCount(Math.max(0, childrenCount - 1))}
                     className="w-10 h-10 rounded-full border-2 border-gray-200 flex items-center justify-center hover:border-gray-400 transition cursor-pointer"
                   >
                     −
                   </button>
                   <span className="text-2xl font-bold text-gray-900 w-8 text-center">{childrenCount}</span>
                   <button
-                    onClick={() => setChildrenCount(childrenCount + 1)}
+                    onClick={() => updateChildrenCount(childrenCount + 1)}
                     className="w-10 h-10 rounded-full border-2 border-gray-200 flex items-center justify-center hover:border-gray-400 transition cursor-pointer"
                   >
                     ＋
                   </button>
                   <span className="text-sm text-gray-500">人</span>
                 </div>
+                {childrenCount > 0 && (
+                  <div className="mt-4 space-y-3">
+                    <p className="text-xs text-gray-500">お子さまの生年月日（任意：入力すると申請期限を自動計算します）</p>
+                    {Array.from({ length: childrenCount }).map((_, i) => (
+                      <div key={i} className="flex items-center gap-3">
+                        <span className="text-sm text-gray-600 shrink-0 w-14">第{i + 1}子</span>
+                        <input
+                          type="date"
+                          value={childrenBirthDates[i] || ''}
+                          onChange={(e) => updateChildBirthDate(i, e.target.value)}
+                          className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="space-y-3">
-                <label className="block text-sm font-medium text-gray-700">その他（該当するものを選択）</label>
+                <label className="block text-sm font-medium text-gray-700">その他（該当するものがあれば選択）</label>
                 {[
-                  { checked: isSingleParent, set: setIsSingleParent, label: 'ひとり親である' },
-                  { checked: isPregnant, set: setIsPregnant, label: '妊娠中・出産予定がある' },
-                  { checked: hasDisability, set: setHasDisability, label: '障害がある（本人または家族）' },
-                ].map(({ checked, set, label }) => (
-                  <button
-                    key={label}
-                    onClick={() => set(!checked)}
-                    className={`w-full flex items-center gap-3 p-3 rounded-xl border-2 text-left text-sm transition-all cursor-pointer ${
-                      checked
-                        ? 'border-primary-500 bg-primary-50 text-primary-700'
-                        : 'border-gray-200 hover:border-gray-300 text-gray-700'
-                    }`}
-                  >
-                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 ${
-                      checked ? 'bg-primary-600 border-primary-600' : 'border-gray-300'
-                    }`}>
-                      {checked && (
-                        <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                        </svg>
-                      )}
-                    </div>
-                    {label}
-                  </button>
+                  { checked: isSingleParent, set: setIsSingleParent, label: 'ひとり親である', key: 'single' },
+                  { checked: isPregnant, set: (v: boolean) => { setIsPregnant(v); if (!v) setDueDate(null); }, label: '妊娠中・出産予定がある', key: 'pregnant' },
+                  { checked: hasDisability, set: setHasDisability, label: '障害がある（本人または家族）', key: 'disability' },
+                ].map(({ checked, set, label, key }) => (
+                  <div key={key}>
+                    <button
+                      onClick={() => set(!checked)}
+                      className={`w-full flex items-center gap-3 p-3 rounded-xl border-2 text-left text-sm transition-all cursor-pointer ${
+                        checked
+                          ? 'border-primary-500 bg-primary-50 text-primary-700'
+                          : 'border-gray-200 hover:border-gray-300 text-gray-700'
+                      }`}
+                    >
+                      <div className={`w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 ${
+                        checked ? 'bg-primary-600 border-primary-600' : 'border-gray-300'
+                      }`}>
+                        {checked && (
+                          <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                          </svg>
+                        )}
+                      </div>
+                      {label}
+                    </button>
+                    {key === 'pregnant' && isPregnant && (
+                      <div className="mt-2 ml-8">
+                        <label className="block text-xs text-gray-500 mb-1">出産予定日（任意：入力すると期限を自動計算）</label>
+                        <input
+                          type="date"
+                          value={dueDate || ''}
+                          onChange={(e) => setDueDate(e.target.value || null)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition"
+                        />
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
             </div>

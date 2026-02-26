@@ -8,6 +8,8 @@ export interface UserProfile {
   hasSpouse: boolean;
   childrenCount: number;
   childrenAges: number[];
+  childrenBirthDates: (string | null)[];
+  dueDate: string | null;
   isSingleParent: boolean;
   isPregnant: boolean;
   hasDisability: boolean;
@@ -18,6 +20,16 @@ export interface GrantStep {
   step: number;
   title: string;
   description: string;
+}
+
+export interface RequiredDocument {
+  name: string;
+  detail?: string;
+}
+
+export interface OfficialLink {
+  label: string;
+  url: string;
 }
 
 export interface Grant {
@@ -32,6 +44,8 @@ export interface Grant {
   deadline: string;
   notes: string[];
   contactInfo: string;
+  requiredDocuments: RequiredDocument[];
+  officialLinks: OfficialLink[];
   matchConditions: MatchConditions;
 }
 
@@ -46,6 +60,21 @@ export interface MatchConditions {
   requiresPregnant?: boolean;
   requiresDisability?: boolean;
   concerns?: Concern[];
+  minChildAge?: number;
+  maxChildAge?: number;
+}
+
+export interface PersonalizedDeadline {
+  label: string;
+  date: string;
+  description: string;
+  isUrgent: boolean;
+  isPast: boolean;
+}
+
+export interface PersonalizedSchedule {
+  grantId: string;
+  deadlines: PersonalizedDeadline[];
 }
 
 export type MatchLevel = 'high' | 'medium' | 'low';

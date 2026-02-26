@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import type { MatchedGrant } from '../types';
+import type { MatchedGrant, UserProfile } from '../types';
 import GrantCard from './GrantCard';
 import GrantDetail from './GrantDetail';
 
 interface Props {
   results: MatchedGrant[];
   onReset: () => void;
+  userProfile: UserProfile | null;
 }
 
-export default function GrantList({ results, onReset }: Props) {
+export default function GrantList({ results, onReset, userProfile }: Props) {
   const [selectedGrant, setSelectedGrant] = useState<MatchedGrant | null>(null);
   const [filter, setFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
 
@@ -78,7 +79,7 @@ export default function GrantList({ results, onReset }: Props) {
         </button>
       </div>
 
-      {selectedGrant && <GrantDetail matchedGrant={selectedGrant} onClose={() => setSelectedGrant(null)} />}
+      {selectedGrant && <GrantDetail matchedGrant={selectedGrant} onClose={() => setSelectedGrant(null)} userProfile={userProfile} />}
     </section>
   );
 }

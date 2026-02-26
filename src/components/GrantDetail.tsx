@@ -1,13 +1,21 @@
-import type { MatchedGrant } from '../types';
+import { useMemo } from 'react';
+import type { MatchedGrant, UserProfile } from '../types';
+import { calculatePersonalizedSchedule } from '../utils/deadlineCalculator';
 import StepTimeline from './StepTimeline';
 
 interface Props {
   matchedGrant: MatchedGrant;
   onClose: () => void;
+  userProfile: UserProfile | null;
 }
 
-export default function GrantDetail({ matchedGrant, onClose }: Props) {
+export default function GrantDetail({ matchedGrant, onClose, userProfile }: Props) {
   const { grant, matchLevel, matchReasons } = matchedGrant;
+
+  const schedule = useMemo(() => {
+    if (!userProfile) return null;
+    return calculatePersonalizedSchedule(grant, userProfile);
+  }, [grant, userProfile]);
 
   const levelConfig = {
     high: { label: '適合度：高', bg: 'bg-accent-100', text: 'text-accent-700', border: 'border-accent-300' },
@@ -83,10 +91,74 @@ export default function GrantDetail({ matchedGrant, onClose }: Props) {
             <p className="text-red-600 text-sm leading-relaxed">{grant.deadline}</p>
           </div>
 
+          {schedule && schedule.deadlines.length > 0 && (
+            <div className="bg-purple-50 border border-purple-200 rounded-xl p-4">
+              <h3 className="font-bold text-purple-800 text-sm mb-3 flex items-center gap-1.5">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                あなたのスケジュール
+              </h3>
+              <ul className="space-y-3">
+                {schedule.deadlines.map((dl, i) => (
+                  <li key={i} className={`rounded-lg p-3 ${dl.isPast ? 'bg-gray-100 opacity-60' : dl.isUrgent ? 'bg-red-50 border border-red-200' : 'bg-white border border-purple-100'}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1">
+                        <span className={`text-xs font-bold ${dl.isPast ? 'text-gray-500' : dl.isUrgent ? 'text-red-700' : 'text-purple-700'}`}>
+                          {dl.label}
+                        </span>
+                        <p className={`text-sm font-bold mt-0.5 ${dl.isPast ? 'text-gray-400 line-through' : dl.isUrgent ? 'text-red-800' : 'text-purple-900'}`}>
+                          {dl.date}
+                        </p>
+                        <p className={`text-xs mt-1 ${dl.isPast ? 'text-gray-400' : 'text-purple-600'}`}>
+                          {dl.description}
+                        </p>
+                      </div>
+                      {dl.isPast && (
+                        <span className="shrink-0 text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full font-medium">
+                          期限切れ
+                        </span>
+                      )}
+                      {dl.isUrgent && !dl.isPast && (
+                        <span className="shrink-0 text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium">
+                          ⚠️ 期限間近
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div>
             <h3 className="font-bold text-gray-900 mb-3 text-sm">申請手続きの流れ</h3>
             <StepTimeline steps={grant.steps} />
           </div>
+
+          {grant.requiredDocuments.length > 0 && (
+            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+              <h3 className="font-bold text-blue-800 text-sm mb-3 flex items-center gap-1.5">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                必要書類チェックリスト
+              </h3>
+              <ul className="space-y-2">
+                {grant.requiredDocuments.map((doc, i) => (
+                  <li key={i} className="flex items-start gap-2.5">
+                    <div className="mt-0.5 w-4 h-4 rounded border-2 border-blue-300 bg-white shrink-0" />
+                    <div>
+                      <span className="text-sm font-medium text-blue-900">{doc.name}</span>
+                      {doc.detail && (
+                        <span className="text-xs text-blue-600 block mt-0.5">{doc.detail}</span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {grant.notes.length > 0 && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
@@ -96,6 +168,34 @@ export default function GrantDetail({ matchedGrant, onClose }: Props) {
                   <li key={i} className="flex items-start gap-2 text-sm text-amber-700">
                     <span className="mt-1.5 w-1 h-1 bg-amber-500 rounded-full shrink-0" />
                     {note}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {grant.officialLinks.length > 0 && (
+            <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4">
+              <h3 className="font-bold text-indigo-800 text-sm mb-3 flex items-center gap-1.5">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+                申請先・公式ページ
+              </h3>
+              <ul className="space-y-2">
+                {grant.officialLinks.map((link, i) => (
+                  <li key={i}>
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 text-sm text-indigo-700 hover:text-indigo-900 hover:underline transition-colors group"
+                    >
+                      <svg className="w-3.5 h-3.5 shrink-0 text-indigo-400 group-hover:text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                      </svg>
+                      {link.label}
+                    </a>
                   </li>
                 ))}
               </ul>
